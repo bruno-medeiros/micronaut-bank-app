@@ -24,27 +24,23 @@ public class NoteController {
     @GET
     @Path("/{id}")
     public Response getNoteById(@PathParam("id") Long id) {
-        Optional<Note> note = noteService.getNoteById(id);
-        if (note.isPresent()) {
-            return Response.ok(note.get()).build();
-        }
-        return Response.status(Response.Status.NOT_FOUND).build();
+        return noteService.getNoteById(id)
+                .map(note -> Response.ok(note).build())
+                .orElse(Response.status(Response.Status.NOT_FOUND).build());
     }
 
     @POST
     public Response createNote(CreateNoteRequest request) {
-        Note note = noteService.createNote(request.getText());
+        Note note = noteService.createNote(request.text());
         return Response.status(Response.Status.CREATED).entity(note).build();
     }
 
     @PUT
     @Path("/{id}")
     public Response updateNote(@PathParam("id") Long id, UpdateNoteRequest request) {
-        Optional<Note> note = noteService.updateNote(id, request.getText());
-        if (note.isPresent()) {
-            return Response.ok(note.get()).build();
-        }
-        return Response.status(Response.Status.NOT_FOUND).build();
+        return noteService.updateNote(id, request.text())
+                .map(note -> Response.ok(note).build())
+                .orElse(Response.status(Response.Status.NOT_FOUND).build());
     }
 
     @DELETE

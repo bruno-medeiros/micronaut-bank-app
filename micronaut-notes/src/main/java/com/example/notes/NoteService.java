@@ -12,7 +12,7 @@ public class NoteService {
     private final AtomicLong idGenerator = new AtomicLong(1);
 
     public List<Note> getAllNotes() {
-        return new ArrayList<>(notes.values());
+        return List.copyOf(notes.values());
     }
 
     public Optional<Note> getNoteById(Long id) {
@@ -29,9 +29,14 @@ public class NoteService {
     public Optional<Note> updateNote(Long id, String text) {
         Note existingNote = notes.get(id);
         if (existingNote != null) {
-            existingNote.setText(text);
-            existingNote.setUpdatedAt(java.time.LocalDateTime.now());
-            return Optional.of(existingNote);
+            Note updatedNote = new Note(
+                    existingNote.id(),
+                    text,
+                    existingNote.createdAt(),
+                    java.time.LocalDateTime.now()
+            );
+            notes.put(id, updatedNote);
+            return Optional.of(updatedNote);
         }
         return Optional.empty();
     }

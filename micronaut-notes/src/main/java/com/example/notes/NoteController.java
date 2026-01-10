@@ -26,12 +26,12 @@ public class NoteController {
     @Post
     @Status(HttpStatus.CREATED)
     public Note createNote(@Body CreateNoteRequest request) {
-        return noteService.createNote(request.getText());
+        return noteService.createNote(request.text());
     }
 
     @Put("/{id}")
     public Optional<Note> updateNote(Long id, @Body UpdateNoteRequest request) {
-        return noteService.updateNote(id, request.getText());
+        return noteService.updateNote(id, request.text());
     }
 
     @Delete("/{id}")
