@@ -1,4 +1,0 @@
-rootProject.name = 'notes-webapp'
-
-include 'micronaut-notes'
-include 'quarkus-notes'

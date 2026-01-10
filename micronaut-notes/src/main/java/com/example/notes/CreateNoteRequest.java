@@ -1,7 +1,25 @@
 package com.example.notes;
 
-import io.micronaut.core.annotation.Introspected;
+import io.micronaut.serde.annotation.Serdeable;
+import jakarta.validation.constraints.NotBlank;
 
-@Introspected
-public record CreateNoteRequest(String text) {
+@Serdeable
+public class CreateNoteRequest {
+    @NotBlank
+    private String text;
+
+    public CreateNoteRequest() {
+    }
+
+    public CreateNoteRequest(String text) {
+        this.text = text;
+    }
+
+    public String getText() {
+        return text;
+    }
+
+    public void setText(String text) {
+        this.text = text;
+    }
 }

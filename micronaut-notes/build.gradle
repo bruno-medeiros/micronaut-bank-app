@@ -1,9 +1,9 @@
 plugins {
-    id("com.github.johnrengelman.shadow") version "8.3.1"
-    id("io.micronaut.application") version "4.2.1"
+    id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("io.micronaut.application") version "4.4.1"
 }
 
-version = "1.0.0-SNAPSHOT"
+version = "0.1"
 group = "com.example"
 
 repositories {
@@ -11,11 +11,11 @@ repositories {
 }
 
 dependencies {
-    annotationProcessor("io.micronaut:micronaut-http-validation")
+    annotationProcessor("io.micronaut.serde:micronaut-serde-processor")
+    annotationProcessor("io.micronaut.validation:micronaut-validation-processor")
+    implementation("io.micronaut.serde:micronaut-serde-jackson")
     implementation("io.micronaut:micronaut-http-server-netty")
-    implementation("io.micronaut:micronaut-jackson-databind")
-    implementation("io.micronaut:micronaut-validation")
-    implementation("jakarta.annotation:jakarta.annotation-api")
+    implementation("io.micronaut.validation:micronaut-validation")
     runtimeOnly("ch.qos.logback:logback-classic")
 }
 
@@ -29,7 +29,7 @@ java {
 }
 
 micronaut {
-    version("4.3.0")
+    version("4.4.1")
     processing {
         incremental(true)
         annotations("com.example.notes.*")
