@@ -1,5 +1,0 @@
-micronaut:
-  application:
-    name: micronaut-notes
-  server:
-    port: 8080
