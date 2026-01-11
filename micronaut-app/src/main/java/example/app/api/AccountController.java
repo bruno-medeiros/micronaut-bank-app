@@ -8,15 +8,15 @@ import reactor.core.publisher.Mono;
 
 /**
  * Implementation of the Account API.
- * This class extends the generated AbstractAccountController and provides
+ * This class implements the generated AccountApi interface and provides
  * the actual business logic. Your implementation here will NOT be overwritten
  * when you regenerate code from the OpenAPI spec.
  */
 @Controller
-public class AccountController extends AbstractAccountController {
+public class AccountController implements AccountApi {
 
     @Override
-    public Mono<BankAccountResponse> createAccount(CreateBankAccountRequest createBankAccountRequest) {
+    public Mono<BankAccountResponse> createAccount(Mono<CreateBankAccountRequest> body) {
         // TODO: Implement your business logic here
         // Example:
         // - Validate the request
@@ -58,7 +58,7 @@ public class AccountController extends AbstractAccountController {
     @Override
     public Mono<BankAccountResponse> updateAccountByAccountNumber(
             String accountNumber, 
-            UpdateBankAccountRequest updateBankAccountRequest) {
+            Mono<UpdateBankAccountRequest> body) {
         // TODO: Implement your business logic here
         // Example:
         // - Update the account in your database

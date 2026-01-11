@@ -1,4 +1,4 @@
-package hello.world;
+package example.app;
 
 import io.micronaut.runtime.Micronaut;
 

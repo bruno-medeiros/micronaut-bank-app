@@ -2,7 +2,7 @@ plugins {
     id("io.micronaut.application") version "4.6.1"
     id("com.gradleup.shadow") version "8.3.9"
     id("io.micronaut.aot") version "4.6.1"
-    id("org.openapi.generator") version "7.5.0"
+    id("io.openapiprocessor.openapi-processor") version "2025.1.1"
 }
 
 version = "0.1"
@@ -65,59 +65,13 @@ tasks.named<io.micronaut.gradle.docker.NativeImageDockerfile>("dockerfileNative"
     jdkVersion = "21"
 }
 
-// OpenAPI Generator configuration
-openApiGenerate {
-    generatorName.set("java-micronaut-server")
-    inputSpec.set("${projectDir}/src/main/openapi.yaml")
-    outputDir.set("${layout.buildDirectory.get().asFile}/generated/openapi")
-    apiPackage.set("example.app.api")
-    modelPackage.set("example.app.model")
-    invokerPackage.set("example.app")
-    packageName.set("example.app")
-    configOptions.set(mapOf(
-        "sourceFolder" to "src/main/java",
-        "useJakartaEe" to "true",
-        "useBeanValidation" to "true",
-        "useOptional" to "true",
-        "useReactive" to "false",
-        "generateApiTests" to "false",
-        "generateModelTests" to "false",
-        "generateApiDocumentation" to "false",
-        "generateModelDocumentation" to "false",
-        "dateLibrary" to "java8",
-        "serializationLibrary" to "jackson",
-        "generateControllerAsAbstract" to "true"
-    ))
-    globalProperties.set(mapOf(
-        "models" to "",
-        "apis" to "",
-        "modelDocs" to "false",
-        "apiDocs" to "false"
-    ))
-}
-
-// Post-process generated files to fix JsonFormat shape attribute issue with Micronaut Serde
-tasks.named("openApiGenerate").configure {
-    doLast {
-        val generatedDir = file("${layout.buildDirectory.get().asFile}/generated/openapi/src/main/java")
-        if (generatedDir.exists()) {
-            generatedDir.walkTopDown()
-                .filter { it.isFile && it.extension == "java" }
-                .forEach { file ->
-                    var content = file.readText()
-                    // Remove shape attribute from JsonFormat annotations
-                    content = content.replace(
-                        Regex("@JsonFormat\\(shape = JsonFormat\\.Shape\\.STRING, pattern = \"([^\"]+)\"\\)"),
-                        "@JsonFormat(pattern = \"$1\")"
-                    )
-                    file.writeText(content)
-                }
-            // Delete the default controller implementations since we'll create our own
-            val defaultControllersDir = file("${layout.buildDirectory.get().asFile}/generated/openapi/src/main/java/org/openapitools/controller")
-            if (defaultControllersDir.exists()) {
-                defaultControllersDir.deleteRecursively()
-            }
-        }
+// OpenAPI Processor configuration
+openapiProcessor {
+    process("micronaut") {
+        processor("io.openapiprocessor:openapi-processor-micronaut:2025.5")
+        apiPath("${projectDir}/src/main/openapi.yaml")
+        targetDir("${layout.buildDirectory.get().asFile}/generated/openapi")
+        prop("mapping", "${projectDir}/mapping.yaml")
     }
 }
 
@@ -125,14 +79,14 @@ tasks.named("openApiGenerate").configure {
 sourceSets {
     main {
         java {
-            srcDir("${layout.buildDirectory.get().asFile}/generated/openapi/src/main/java")
+            srcDir("${layout.buildDirectory.get().asFile}/generated/openapi")
         }
     }
 }
 
 // Ensure OpenAPI generation runs before compilation
 tasks.named("compileJava") {
-    dependsOn("openApiGenerate")
+    dependsOn("processMicronaut")
 }
 
 

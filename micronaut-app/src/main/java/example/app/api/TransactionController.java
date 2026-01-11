@@ -8,17 +8,17 @@ import reactor.core.publisher.Mono;
 
 /**
  * Implementation of the Transaction API.
- * This class extends the generated AbstractTransactionController and provides
+ * This class implements the generated TransactionApi interface and provides
  * the actual business logic. Your implementation here will NOT be overwritten
  * when you regenerate code from the OpenAPI spec.
  */
 @Controller
-public class TransactionController extends AbstractTransactionController {
+public class TransactionController implements TransactionApi {
 
     @Override
     public Mono<TransactionResponse> createTransaction(
             String accountNumber, 
-            CreateTransactionRequest createTransactionRequest) {
+            Mono<CreateTransactionRequest> body) {
         // TODO: Implement your business logic here
         // Example:
         // - Validate the transaction
@@ -47,7 +47,7 @@ public class TransactionController extends AbstractTransactionController {
     }
 
     @Override
-    public Mono<TransactionResponse> fetchAccountTransactionByID(
+    public Mono<TransactionResponse> fetchAccountTransactionById(
             String accountNumber, 
             String transactionId) {
         // TODO: Implement your business logic here
