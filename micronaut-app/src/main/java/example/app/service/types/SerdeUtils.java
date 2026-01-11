@@ -105,4 +105,19 @@ public class SerdeUtils {
         response.setUpdatedTimestamp(account.getUpdatedTimestamp());
         return response;
     }
+
+    /**
+     * Convert Transaction domain model to TransactionResponse API model.
+     */
+    public static TransactionResponse toTransactionResponse(Transaction transaction) {
+        TransactionResponse response = new TransactionResponse();
+        response.setId(transaction.getId());
+        response.setAmount(transaction.getAmount());
+        response.setCurrency(TransactionResponseCurrency.fromValue(transaction.getCurrency()));
+        response.setType(TransactionResponseType.fromValue(transaction.getType()));
+        response.setReference(transaction.getReference());
+        response.setUserId(transaction.getUserId());
+        response.setCreatedTimestamp(transaction.getCreatedTimestamp());
+        return response;
+    }
 }
