@@ -4,6 +4,7 @@ import example.app.service.types.BankAccount;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -13,6 +14,7 @@ import java.util.stream.Collectors;
 @Singleton
 public class AccountStorageService {
     private final Map<String, BankAccount> accounts = new ConcurrentHashMap<>();
+    private static final Random random = new Random();
 
     public void save(BankAccount account) {
         accounts.put(account.getAccountNumber(), account);
@@ -40,5 +42,37 @@ public class AccountStorageService {
 
     public boolean exists(String accountNumber) {
         return accounts.containsKey(accountNumber);
+    }
+
+
+    /**
+     * Generates a unique account number following pattern ^01\d{6}$
+     * Format: 01 followed by 6 digits
+     * 
+     * @return a unique account number that doesn't exist in storage
+     * @throws RuntimeException if unable to generate a unique account number after 100 attempts
+     */
+    public String generateUniqueAccountNumber() {
+        String accountNumber;
+        int attempts = 0;
+        do {
+            accountNumber = generateAccountNumber();
+            attempts++;
+            if (attempts > 100) {
+                throw new RuntimeException("Failed to generate unique account number after 100 attempts");
+            }
+        } while (exists(accountNumber));
+        return accountNumber;
+    }
+
+    /**
+     * Generates a single account number following pattern ^01\d{6}$
+     * Format: 01 followed by 6 digits (100000 to 999999)
+     * 
+     * @return a randomly generated account number (may not be unique)
+     */
+    private String generateAccountNumber() {
+        int randomDigits = 100000 + random.nextInt(900000); // 100000 to 999999
+        return "01" + String.format("%06d", randomDigits);
     }
 }

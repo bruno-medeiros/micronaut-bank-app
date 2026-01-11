@@ -3,15 +3,14 @@ package example.app.api;
 import example.app.model.*;
 import example.app.service.AccountStorageService;
 import example.app.service.types.BankAccount;
+import example.app.service.types.SerdeUtils;
 import example.app.util.SecurityUtils;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.exceptions.HttpStatusException;
-import reactor.core.publisher.Mono;
 import jakarta.inject.Inject;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Random;
 
 /**
  * Implementation of the Account API.
@@ -28,77 +27,61 @@ public class AccountController implements AccountApi {
     @Inject
     private SecurityUtils securityUtils;
 
-    private static final Random random = new Random();
-
-    // FIXME: proper id generation (atomic id?)
-    private String generateAccountNumber() {
-        // Generate account number following pattern ^01\d{6}$
-        // Format: 01 followed by 6 digits
-        int randomDigits = 100000 + random.nextInt(900000); // 100000 to 999999
-        return "01" + String.format("%06d", randomDigits);
-    }
-
-
     @Override
-    public Mono<BankAccountResponse> createAccount(Mono<CreateBankAccountRequest> body) {
-        return body.flatMap(createRequest -> {
-            // Get current user ID from JWT token
-            String userId = securityUtils.getCurrentUserId();
+    public BankAccountResponse createAccount(CreateBankAccountRequest body) {
+        // Get current user ID from JWT token
+        String userId = securityUtils.getCurrentUserId();
 
-            // Validate request
-            if (createRequest.getName() == null || createRequest.getName().isEmpty()) {
-                return Mono.error(new HttpStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Account name is required"
-                ));
-            }
-            if (createRequest.getAccountType() == null) {
-                return Mono.error(new HttpStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Account type is required"
-                ));
-            }
+        // Validate request
+        if (body.getName() == null || body.getName().isEmpty()) {
+            throw new HttpStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Account name is required"
+            );
+        }
+        if (body.getAccountType() == null) {
+            throw new HttpStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Account type is required"
+            );
+        }
 
-            // Generate unique account number
-            String accountNumber;
-            int attempts = 0;
-            do {
-                accountNumber = generateAccountNumber();
-                attempts++;
-                if (attempts > 100) {
-                    return Mono.error(new HttpStatusException(
-                        HttpStatus.INTERNAL_SERVER_ERROR,
-                        "Failed to generate unique account number"
-                    ));
-                }
-            } while (accountStorageService.exists(accountNumber));
+        // Generate unique account number
+        String accountNumber;
+        try {
+            accountNumber = accountStorageService.generateUniqueAccountNumber();
+        } catch (RuntimeException e) {
+            throw new HttpStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Failed to generate unique account number"
+            );
+        }
 
-            // Get current timestamp
-            OffsetDateTime now = OffsetDateTime.now();
+        // Get current timestamp
+        OffsetDateTime now = OffsetDateTime.now();
 
-            // Create BankAccount from CreateBankAccountRequest after validation
-            BankAccount account = BankAccount.builder()
-                    .accountNumber(accountNumber)
-                    .sortCode("10-10-10")
-                    .name(createRequest.getName())
-                    .accountType(createRequest.getAccountType().getValue())
-                    .balance(0.00)
-                    .currency("GBP")
-                    .userId(userId)
-                    .createdTimestamp(now)
-                    .updatedTimestamp(now)
-                    .build();
+        // Create BankAccount from CreateBankAccountRequest after validation
+        BankAccount account = BankAccount.builder()
+                .accountNumber(accountNumber)
+                .sortCode("10-10-10")
+                .name(body.getName())
+                .accountType(body.getAccountType().getValue())
+                .balance(0.00)
+                .currency("GBP")
+                .userId(userId)
+                .createdTimestamp(now)
+                .updatedTimestamp(now)
+                .build();
 
-            // Save account
-            accountStorageService.save(account);
+        // Save account
+        accountStorageService.save(account);
 
-            // Convert to response model
-            return Mono.just(account.toBankAccountResponse());
-        });
+        // Convert to response model
+        return SerdeUtils.toBankAccountResponse(account);
     }
 
     @Override
-    public Mono<ListBankAccountsResponse> listAccounts() {
+    public ListBankAccountsResponse listAccounts() {
         // Get current user ID from JWT token
         String userId = securityUtils.getCurrentUserId();
 
@@ -107,112 +90,108 @@ public class AccountController implements AccountApi {
 
         // Convert to response models and create response
         BankAccountResponse[] accountResponses = userAccounts.stream()
-            .map(BankAccount::toBankAccountResponse)
+            .map(SerdeUtils::toBankAccountResponse)
             .toArray(BankAccountResponse[]::new);
         
         ListBankAccountsResponse response = new ListBankAccountsResponse();
         response.setAccounts(accountResponses);
 
-        return Mono.just(response);
+        return response;
     }
 
     @Override
-    public Mono<BankAccountResponse> fetchAccountByAccountNumber(String accountNumber) {
+    public BankAccountResponse fetchAccountByAccountNumber(String accountNumber) {
         // Get current user ID from JWT token
         String userId = securityUtils.getCurrentUserId();
 
         // Fetch account
         BankAccount account = accountStorageService.findByAccountNumber(accountNumber);
         if (account == null) {
-            return Mono.error(new HttpStatusException(
+            throw new HttpStatusException(
                 HttpStatus.NOT_FOUND,
                 "Bank account was not found"
-            ));
+            );
         }
 
         // Verify account belongs to the user
         if (!userId.equals(account.getUserId())) {
-            return Mono.error(new HttpStatusException(
+            throw new HttpStatusException(
                 HttpStatus.FORBIDDEN,
                 "The user is not allowed to access the bank account details"
-            ));
+            );
         }
 
         // Convert to response model
-        return Mono.just(account.toBankAccountResponse());
+        return SerdeUtils.toBankAccountResponse(account);
     }
 
     @Override
-    public Mono<BankAccountResponse> updateAccountByAccountNumber(
+    public BankAccountResponse updateAccountByAccountNumber(
             String accountNumber, 
-            Mono<UpdateBankAccountRequest> body) {
-        return body.flatMap(updateRequest -> {
-            // Get current user ID from JWT token
-            String userId = securityUtils.getCurrentUserId();
+            UpdateBankAccountRequest body) {
+        // Get current user ID from JWT token
+        String userId = securityUtils.getCurrentUserId();
 
-            // Fetch existing account
-            BankAccount existingAccount = accountStorageService.findByAccountNumber(accountNumber);
-            if (existingAccount == null) {
-                return Mono.error(new HttpStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Bank account was not found"
-                ));
-            }
+        // Fetch existing account
+        BankAccount existingAccount = accountStorageService.findByAccountNumber(accountNumber);
+        if (existingAccount == null) {
+            throw new HttpStatusException(
+                HttpStatus.NOT_FOUND,
+                "Bank account was not found"
+            );
+        }
 
-            // Verify account belongs to the user
-            if (!userId.equals(existingAccount.getUserId())) {
-                return Mono.error(new HttpStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "The user is not allowed to update the bank account details"
-                ));
-            }
+        // Verify account belongs to the user
+        if (!userId.equals(existingAccount.getUserId())) {
+            throw new HttpStatusException(
+                HttpStatus.FORBIDDEN,
+                "The user is not allowed to update the bank account details"
+            );
+        }
 
-            // Update fields if provided - create new immutable instance
-            BankAccount.BankAccountBuilder builder = existingAccount.toBuilder();
-            if (updateRequest.getName() != null) {
-                builder.name(updateRequest.getName());
-            }
-            if (updateRequest.getAccountType() != null) {
-                builder.accountType(updateRequest.getAccountType().getValue());
-            }
+        // Update fields if provided - create new immutable instance
+        BankAccount.BankAccountBuilder builder = existingAccount.toBuilder();
+        if (body.getName() != null) {
+            builder.name(body.getName());
+        }
+        if (body.getAccountType() != null) {
+            builder.accountType(body.getAccountType().getValue());
+        }
 
-            // Update timestamp
-            builder.updatedTimestamp(OffsetDateTime.now());
+        // Update timestamp
+        builder.updatedTimestamp(OffsetDateTime.now());
 
-            // Create new immutable instance and save
-            BankAccount updatedAccount = builder.build();
-            accountStorageService.save(updatedAccount);
+        // Create new immutable instance and save
+        BankAccount updatedAccount = builder.build();
+        accountStorageService.save(updatedAccount);
 
-            // Convert to response model
-            return Mono.just(updatedAccount.toBankAccountResponse());
-        });
+        // Convert to response model
+        return SerdeUtils.toBankAccountResponse(updatedAccount);
     }
 
     @Override
-    public Mono<Void> deleteAccountByAccountNumber(String accountNumber) {
+    public void deleteAccountByAccountNumber(String accountNumber) {
         // Get current user ID from JWT token
         String userId = securityUtils.getCurrentUserId();
 
         // Fetch account
         BankAccount account = accountStorageService.findByAccountNumber(accountNumber);
         if (account == null) {
-            return Mono.error(new HttpStatusException(
+            throw new HttpStatusException(
                 HttpStatus.NOT_FOUND,
                 "Bank account was not found"
-            ));
+            );
         }
 
         // Verify account belongs to the user
         if (!userId.equals(account.getUserId())) {
-            return Mono.error(new HttpStatusException(
+            throw new HttpStatusException(
                 HttpStatus.FORBIDDEN,
                 "The user is not allowed to delete the bank account details"
-            ));
+            );
         }
 
         // Delete account
         accountStorageService.delete(accountNumber);
-
-        return Mono.empty();
     }
 }

@@ -4,7 +4,6 @@ import example.app.model.*;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.exceptions.HttpStatusException;
-import reactor.core.publisher.Mono;
 
 /**
  * Implementation of the Transaction API.
@@ -16,9 +15,9 @@ import reactor.core.publisher.Mono;
 public class TransactionController implements TransactionApi {
 
     @Override
-    public Mono<TransactionResponse> createTransaction(
+    public TransactionResponse createTransaction(
             String accountNumber, 
-            Mono<CreateTransactionRequest> body) {
+            CreateTransactionRequest body) {
         // TODO: Implement your business logic here
         // Example:
         // - Validate the transaction
@@ -27,27 +26,27 @@ public class TransactionController implements TransactionApi {
         // - Update account balance
         // - Return the created transaction
         
-        return Mono.error(new HttpStatusException(
+        throw new HttpStatusException(
             HttpStatus.NOT_IMPLEMENTED, 
             "Not yet implemented"
-        ));
+        );
     }
 
     @Override
-    public Mono<ListTransactionsResponse> listAccountTransaction(String accountNumber) {
+    public ListTransactionsResponse listAccountTransaction(String accountNumber) {
         // TODO: Implement your business logic here
         // Example:
         // - Fetch all transactions for the account from your database
         // - Return the list
         
-        return Mono.error(new HttpStatusException(
+        throw new HttpStatusException(
             HttpStatus.NOT_IMPLEMENTED, 
             "Not yet implemented"
-        ));
+        );
     }
 
     @Override
-    public Mono<TransactionResponse> fetchAccountTransactionById(
+    public TransactionResponse fetchAccountTransactionById(
             String accountNumber, 
             String transactionId) {
         // TODO: Implement your business logic here
@@ -55,9 +54,9 @@ public class TransactionController implements TransactionApi {
         // - Fetch transaction by ID from your database
         // - Return the transaction or throw 404 if not found
         
-        return Mono.error(new HttpStatusException(
+        throw new HttpStatusException(
             HttpStatus.NOT_IMPLEMENTED, 
             "Not yet implemented"
-        ));
+        );
     }
 }

@@ -3,6 +3,7 @@ openapi-processor-mapping: v5
 options:
   package-name: example.app
 
-map:
-  single: reactor.core.publisher.Mono
-  multi: reactor.core.publisher.Flux
+# Using synchronous return types with virtual threads instead of reactive types
+# map:
+#   single: reactor.core.publisher.Mono
+#   multi: reactor.core.publisher.Flux

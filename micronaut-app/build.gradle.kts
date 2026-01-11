@@ -24,7 +24,7 @@ dependencies {
     implementation("io.micronaut.security:micronaut-security-jwt")
     implementation("org.mindrot:jbcrypt:0.4")
     implementation("io.swagger.core.v3:swagger-annotations:2.2.22")
-    implementation("io.projectreactor:reactor-core")
+    // Removed reactor-core - using synchronous methods with virtual threads instead
     compileOnly("io.micronaut:micronaut-http-client")
     runtimeOnly("ch.qos.logback:logback-classic")
     testImplementation("io.micronaut:micronaut-http-client")
