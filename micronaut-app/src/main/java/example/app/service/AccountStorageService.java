@@ -1,6 +1,8 @@
 package example.app.service;
 
 import example.app.service.types.BankAccount;
+import io.micronaut.http.HttpStatus;
+import io.micronaut.http.exceptions.HttpStatusException;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,24 @@ public class AccountStorageService {
 
     public BankAccount findByAccountNumber(String accountNumber) {
         return accounts.get(accountNumber);
+    }
+
+    /**
+     * Finds an account by account number or throws a NOT_FOUND exception if the account doesn't exist.
+     * 
+     * @param accountNumber the account number to search for
+     * @return the BankAccount if found
+     * @throws HttpStatusException with NOT_FOUND status if account doesn't exist
+     */
+    public BankAccount findByAccountNumberOrThrow(String accountNumber) {
+        BankAccount account = findByAccountNumber(accountNumber);
+        if (account == null) {
+            throw new HttpStatusException(
+                HttpStatus.NOT_FOUND,
+                "Bank account was not found"
+            );
+        }
+        return account;
     }
 
     public List<BankAccount> findByUserId(String userId) {

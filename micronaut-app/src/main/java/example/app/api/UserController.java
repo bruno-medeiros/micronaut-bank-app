@@ -84,13 +84,7 @@ public class UserController implements UserApi {
 
     @Override
     public UserResponse fetchUserById(String userId) {
-        BankUser user = userStorageService.findById(userId);
-        if (user == null) {
-            throw new HttpStatusException(
-                HttpStatus.NOT_FOUND,
-                "User was not found"
-            );
-        }
+        BankUser user = userStorageService.findByIdOrThrow(userId);
         // Convert to response model
         return SerdeUtils.toUserResponse(user);
     }
@@ -100,13 +94,7 @@ public class UserController implements UserApi {
             String userId, 
             UpdateUserRequest body) {
         // Fetch existing user
-        BankUser existingUser = userStorageService.findById(userId);
-        if (existingUser == null) {
-            throw new HttpStatusException(
-                HttpStatus.NOT_FOUND,
-                "User was not found"
-            );
-        }
+        BankUser existingUser = userStorageService.findByIdOrThrow(userId);
         
         // Update fields if provided - create new immutable instance
         BankUser.BankUserBuilder builder = existingUser.toBuilder();
@@ -139,13 +127,7 @@ public class UserController implements UserApi {
     @Override
     public void deleteUserById(String userId) {
         // Check if user exists
-        BankUser user = userStorageService.findById(userId);
-        if (user == null) {
-            throw new HttpStatusException(
-                HttpStatus.NOT_FOUND,
-                "User was not found"
-            );
-        }
+        BankUser user = userStorageService.findByIdOrThrow(userId);
         
         // Check if user has associated bank accounts
         if (accountStorageService.hasAccountsForUser(userId)) {

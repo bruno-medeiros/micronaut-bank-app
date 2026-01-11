@@ -105,13 +105,7 @@ public class AccountController implements AccountApi {
         String userId = securityUtils.getCurrentUserId();
 
         // Fetch account
-        BankAccount account = accountStorageService.findByAccountNumber(accountNumber);
-        if (account == null) {
-            throw new HttpStatusException(
-                HttpStatus.NOT_FOUND,
-                "Bank account was not found"
-            );
-        }
+        BankAccount account = accountStorageService.findByAccountNumberOrThrow(accountNumber);
 
         // Verify account belongs to the user
         if (!userId.equals(account.getUserId())) {
@@ -133,13 +127,7 @@ public class AccountController implements AccountApi {
         String userId = securityUtils.getCurrentUserId();
 
         // Fetch existing account
-        BankAccount existingAccount = accountStorageService.findByAccountNumber(accountNumber);
-        if (existingAccount == null) {
-            throw new HttpStatusException(
-                HttpStatus.NOT_FOUND,
-                "Bank account was not found"
-            );
-        }
+        BankAccount existingAccount = accountStorageService.findByAccountNumberOrThrow(accountNumber);
 
         // Verify account belongs to the user
         if (!userId.equals(existingAccount.getUserId())) {
@@ -175,13 +163,7 @@ public class AccountController implements AccountApi {
         String userId = securityUtils.getCurrentUserId();
 
         // Fetch account
-        BankAccount account = accountStorageService.findByAccountNumber(accountNumber);
-        if (account == null) {
-            throw new HttpStatusException(
-                HttpStatus.NOT_FOUND,
-                "Bank account was not found"
-            );
-        }
+        BankAccount account = accountStorageService.findByAccountNumberOrThrow(accountNumber);
 
         // Verify account belongs to the user
         if (!userId.equals(account.getUserId())) {
