@@ -1,6 +1,6 @@
 package example.app.service;
 
-import example.app.model.UserResponse;
+import example.app.service.types.BankUser;
 import jakarta.inject.Singleton;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,17 +10,17 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Singleton
 public class UserStorageService {
-    private final Map<String, UserResponse> users = new ConcurrentHashMap<>();
+    private final Map<String, BankUser> users = new ConcurrentHashMap<>();
 
-    public void save(UserResponse user) {
+    public void save(BankUser user) {
         users.put(user.getId(), user);
     }
 
-    public UserResponse findById(String userId) {
+    public BankUser findById(String userId) {
         return users.get(userId);
     }
 
-    public UserResponse findByEmail(String email) {
+    public BankUser findByEmail(String email) {
         return users.values().stream()
             .filter(user -> email.equalsIgnoreCase(user.getEmail()))
             .findFirst()

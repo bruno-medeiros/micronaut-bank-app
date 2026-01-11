@@ -5,6 +5,9 @@ import example.app.service.UserStorageService;
 import example.app.service.UserCredentialsService;
 import example.app.service.AuthenticationService;
 import example.app.service.JwtTokenService;
+import example.app.service.AccountStorageService;
+import example.app.service.types.BankUser;
+import example.app.service.types.Address;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.exceptions.HttpStatusException;
@@ -35,12 +38,98 @@ public class UserController implements UserApi {
     @Inject
     private JwtTokenService jwtTokenService;
 
+    @Inject
+    private AccountStorageService accountStorageService;
+
+    /**
+     * Convert Address domain model to UserResponseAddress API model.
+     */
+    private UserResponseAddress toUserResponseAddress(Address address) {
+        if (address == null) {
+            return null;
+        }
+        UserResponseAddress responseAddress = new UserResponseAddress();
+        responseAddress.setLine1(address.getLine1());
+        responseAddress.setLine2(address.getLine2());
+        responseAddress.setLine3(address.getLine3());
+        responseAddress.setTown(address.getTown());
+        responseAddress.setCounty(address.getCounty());
+        responseAddress.setPostcode(address.getPostcode());
+        return responseAddress;
+    }
+
+    /**
+     * Convert UserResponseAddress API model to Address domain model.
+     */
+    private Address toAddress(UserResponseAddress responseAddress) {
+        if (responseAddress == null) {
+            return null;
+        }
+        Address address = new Address();
+        address.setLine1(responseAddress.getLine1());
+        address.setLine2(responseAddress.getLine2());
+        address.setLine3(responseAddress.getLine3());
+        address.setTown(responseAddress.getTown());
+        address.setCounty(responseAddress.getCounty());
+        address.setPostcode(responseAddress.getPostcode());
+        return address;
+    }
+
+    /**
+     * Convert CreateUserRequestAddress API model to Address domain model.
+     */
+    private Address toAddress(CreateUserRequestAddress requestAddress) {
+        if (requestAddress == null) {
+            return null;
+        }
+        Address address = new Address();
+        address.setLine1(requestAddress.getLine1());
+        address.setLine2(requestAddress.getLine2());
+        address.setLine3(requestAddress.getLine3());
+        address.setTown(requestAddress.getTown());
+        address.setCounty(requestAddress.getCounty());
+        address.setPostcode(requestAddress.getPostcode());
+        return address;
+    }
+
+    /**
+     * Convert UpdateUserRequestAddress API model to Address domain model.
+     */
+    private Address toAddress(UpdateUserRequestAddress requestAddress) {
+        if (requestAddress == null) {
+            return null;
+        }
+        Address address = new Address();
+        address.setLine1(requestAddress.getLine1());
+        address.setLine2(requestAddress.getLine2());
+        address.setLine3(requestAddress.getLine3());
+        address.setTown(requestAddress.getTown());
+        address.setCounty(requestAddress.getCounty());
+        address.setPostcode(requestAddress.getPostcode());
+        return address;
+    }
+
+    /**
+     * Convert BankUser domain model to UserResponse API model.
+     */
+    private UserResponse toUserResponse(BankUser user) {
+        UserResponse response = new UserResponse();
+        response.setId(user.getId());
+        response.setName(user.getName());
+        response.setPhoneNumber(user.getPhoneNumber());
+        response.setEmail(user.getEmail());
+        response.setAddress(toUserResponseAddress(user.getAddress()));
+        response.setCreatedTimestamp(user.getCreatedTimestamp());
+        response.setUpdatedTimestamp(user.getUpdatedTimestamp());
+        return response;
+    }
+
     @Override
     @Secured("isAnonymous()")
     public Mono<UserResponse> createUser(Mono<CreateUserRequest> body) {
         return body.flatMap(createUserRequest -> {
             // Check if a user with this email already exists
-            UserResponse existingUser = userStorageService.findByEmail(createUserRequest.getEmail());
+            BankUser existingUser = userStorageService.findByEmail(createUserRequest.getEmail());
             if (existingUser != null) {
                 return Mono.error(new HttpStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -54,26 +143,15 @@ public class UserController implements UserApi {
             // Get current timestamp
             OffsetDateTime now = OffsetDateTime.now();
             
-            // Create UserResponse from CreateUserRequest
-            UserResponse userResponse = new UserResponse();
-            userResponse.setId(userId);
-            userResponse.setName(createUserRequest.getName());
-            userResponse.setPhoneNumber(createUserRequest.getPhoneNumber());
-            userResponse.setEmail(createUserRequest.getEmail());
-            userResponse.setCreatedTimestamp(now);
-            userResponse.setUpdatedTimestamp(now);
-            
-            // Convert address from CreateUserRequestAddress to UserResponseAddress
-            if (createUserRequest.getAddress() != null) {
-                UserResponseAddress address = new UserResponseAddress();
-                address.setLine1(createUserRequest.getAddress().getLine1());
-                address.setLine2(createUserRequest.getAddress().getLine2());
-                address.setLine3(createUserRequest.getAddress().getLine3());
-                address.setTown(createUserRequest.getAddress().getTown());
-                address.setCounty(createUserRequest.getAddress().getCounty());
-                address.setPostcode(createUserRequest.getAddress().getPostcode());
-                userResponse.setAddress(address);
-            }
+            // Create BankUser from CreateUserRequest after validation
+            BankUser user = new BankUser();
+            user.setId(userId);
+            user.setName(createUserRequest.getName());
+            user.setPhoneNumber(createUserRequest.getPhoneNumber());
+            user.setEmail(createUserRequest.getEmail());
+            user.setAddress(toAddress(createUserRequest.getAddress()));
+            user.setCreatedTimestamp(now);
+            user.setUpdatedTimestamp(now);
             
             // Hash and store the password
             if (createUserRequest.getPassword() != null && !createUserRequest.getPassword().isEmpty()) {
@@ -82,53 +160,93 @@ public class UserController implements UserApi {
             }
             
             // Store in in-memory storage
-            userStorageService.save(userResponse);
+            userStorageService.save(user);
             
-            // Return the created user
-            return Mono.just(userResponse);
+            // Convert to response model
+            return Mono.just(toUserResponse(user));
         });
     }
 
     @Override
     public Mono<UserResponse> fetchUserById(String userId) {
-        // TODO: Implement your business logic here
-        // Example:
-        // - Fetch user by ID from your database
-        // - Return the user or throw 404 if not found
-        
-        return Mono.error(new HttpStatusException(
-            HttpStatus.NOT_IMPLEMENTED, 
-            "Not yet implemented"
-        ));
+        BankUser user = userStorageService.findById(userId);
+        if (user == null) {
+            return Mono.error(new HttpStatusException(
+                HttpStatus.NOT_FOUND,
+                "User was not found"
+            ));
+        }
+        // Convert to response model
+        return Mono.just(toUserResponse(user));
     }
 
     @Override
     public Mono<UserResponse> updateUserById(
             String userId, 
             Mono<UpdateUserRequest> body) {
-        // TODO: Implement your business logic here
-        // Example:
-        // - Update the user in your database
-        // - Return the updated user
-        
-        return Mono.error(new HttpStatusException(
-            HttpStatus.NOT_IMPLEMENTED, 
-            "Not yet implemented"
-        ));
+        return body.flatMap(updateRequest -> {
+            // Fetch existing user
+            BankUser existingUser = userStorageService.findById(userId);
+            if (existingUser == null) {
+                return Mono.error(new HttpStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "User was not found"
+                ));
+            }
+            
+            // Update fields if provided
+            if (updateRequest.getName() != null) {
+                existingUser.setName(updateRequest.getName());
+            }
+            if (updateRequest.getPhoneNumber() != null) {
+                existingUser.setPhoneNumber(updateRequest.getPhoneNumber());
+            }
+            if (updateRequest.getEmail() != null) {
+                existingUser.setEmail(updateRequest.getEmail());
+            }
+            
+            // Replace entire address if provided
+            if (updateRequest.getAddress() != null) {
+                existingUser.setAddress(toAddress(updateRequest.getAddress()));
+            }
+            
+            // Update timestamp
+            existingUser.setUpdatedTimestamp(OffsetDateTime.now());
+            
+            // Save updated user
+            userStorageService.save(existingUser);
+            
+            // Convert to response model
+            return Mono.just(toUserResponse(existingUser));
+        });
     }
 
     @Override
     public Mono<Void> deleteUserById(String userId) {
-        // TODO: Implement your business logic here
-        // Example:
-        // - Check if user has associated bank accounts (should return 409 if they do)
-        // - Delete the user from your database
-        // - Return void on success
+        // Check if user exists
+        BankUser user = userStorageService.findById(userId);
+        if (user == null) {
+            return Mono.error(new HttpStatusException(
+                HttpStatus.NOT_FOUND,
+                "User was not found"
+            ));
+        }
         
-        return Mono.error(new HttpStatusException(
-            HttpStatus.NOT_IMPLEMENTED, 
-            "Not yet implemented"
-        ));
+        // Check if user has associated bank accounts
+        if (accountStorageService.hasAccountsForUser(userId)) {
+            return Mono.error(new HttpStatusException(
+                HttpStatus.CONFLICT,
+                "A user cannot be deleted when they are associated with a bank account"
+            ));
+        }
+        
+        // Delete user credentials
+        userCredentialsService.deletePassword(userId);
+        
+        // Delete user from storage
+        userStorageService.delete(userId);
+        
+        return Mono.empty();
     }
 
     @Override
@@ -150,7 +268,7 @@ public class UserController implements UserApi {
             }
 
             // Find user by email
-            UserResponse user = userStorageService.findByEmail(authRequest.getEmail());
+            BankUser user = userStorageService.findByEmail(authRequest.getEmail());
             if (user == null) {
                 return Mono.error(new HttpStatusException(
                     HttpStatus.UNAUTHORIZED,
