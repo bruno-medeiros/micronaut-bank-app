@@ -2,9 +2,13 @@ package example.app.api;
 
 import example.app.model.*;
 import example.app.service.UserStorageService;
+import example.app.service.UserCredentialsService;
+import example.app.service.AuthenticationService;
+import example.app.service.JwtTokenService;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.exceptions.HttpStatusException;
+import io.micronaut.security.annotation.Secured;
 import reactor.core.publisher.Mono;
 import jakarta.inject.Inject;
 import java.time.OffsetDateTime;
@@ -22,7 +26,17 @@ public class UserController implements UserApi {
     @Inject
     private UserStorageService userStorageService;
 
+    @Inject
+    private UserCredentialsService userCredentialsService;
+
+    @Inject
+    private AuthenticationService authenticationService;
+
+    @Inject
+    private JwtTokenService jwtTokenService;
+
     @Override
+    @Secured("isAnonymous()")
     public Mono<UserResponse> createUser(Mono<CreateUserRequest> body) {
         return body.flatMap(createUserRequest -> {
             // Check if a user with this email already exists
@@ -59,6 +73,12 @@ public class UserController implements UserApi {
                 address.setCounty(createUserRequest.getAddress().getCounty());
                 address.setPostcode(createUserRequest.getAddress().getPostcode());
                 userResponse.setAddress(address);
+            }
+            
+            // Hash and store the password
+            if (createUserRequest.getPassword() != null && !createUserRequest.getPassword().isEmpty()) {
+                String hashedPassword = authenticationService.hashPassword(createUserRequest.getPassword());
+                userCredentialsService.savePassword(userId, hashedPassword);
             }
             
             // Store in in-memory storage
@@ -109,5 +129,63 @@ public class UserController implements UserApi {
             HttpStatus.NOT_IMPLEMENTED, 
             "Not yet implemented"
         ));
+    }
+
+    @Override
+    @Secured("isAnonymous()")
+    public Mono<AuthenticationResponse> authenticateUser(Mono<AuthenticationRequest> body) {
+        return body.flatMap(authRequest -> {
+            // Validate request
+            if (authRequest.getEmail() == null || authRequest.getEmail().isEmpty()) {
+                return Mono.error(new HttpStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Email is required"
+                ));
+            }
+            if (authRequest.getPassword() == null || authRequest.getPassword().isEmpty()) {
+                return Mono.error(new HttpStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password is required"
+                ));
+            }
+
+            // Find user by email
+            UserResponse user = userStorageService.findByEmail(authRequest.getEmail());
+            if (user == null) {
+                return Mono.error(new HttpStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid credentials"
+                ));
+            }
+
+            // Get stored hashed password
+            String hashedPassword = userCredentialsService.getHashedPassword(user.getId());
+            if (hashedPassword == null) {
+                return Mono.error(new HttpStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid credentials"
+                ));
+            }
+
+            // Verify password
+            if (!authenticationService.verifyPassword(authRequest.getPassword(), hashedPassword)) {
+                return Mono.error(new HttpStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid credentials"
+                ));
+            }
+
+            // Generate JWT token
+            String accessToken = jwtTokenService.generateToken(user.getId(), user.getEmail());
+            int expiresIn = jwtTokenService.getExpirationInSeconds();
+
+            // Create response
+            AuthenticationResponse response = new AuthenticationResponse();
+            response.setAccessToken(accessToken);
+            response.setTokenType(AuthenticationResponseTokenType.BEARER);
+            response.setExpiresIn(expiresIn);
+
+            return Mono.just(response);
+        });
     }
 }

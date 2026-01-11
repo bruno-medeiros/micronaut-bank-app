@@ -19,6 +19,8 @@ dependencies {
     implementation("io.micronaut:micronaut-http-server-netty")
     implementation("io.micronaut.validation:micronaut-validation")
     implementation("io.micronaut.security:micronaut-security")
+    implementation("io.micronaut.security:micronaut-security-jwt")
+    implementation("org.mindrot:jbcrypt:0.4")
     implementation("io.swagger.core.v3:swagger-annotations:2.2.22")
     implementation("io.projectreactor:reactor-core")
     compileOnly("io.micronaut:micronaut-http-client")
