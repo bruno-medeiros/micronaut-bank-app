@@ -49,14 +49,14 @@ public class UserController implements UserApi {
         if (responseAddress == null) {
             return null;
         }
-        Address address = new Address();
-        address.setLine1(responseAddress.getLine1());
-        address.setLine2(responseAddress.getLine2());
-        address.setLine3(responseAddress.getLine3());
-        address.setTown(responseAddress.getTown());
-        address.setCounty(responseAddress.getCounty());
-        address.setPostcode(responseAddress.getPostcode());
-        return address;
+        return Address.builder()
+                .line1(responseAddress.getLine1())
+                .line2(responseAddress.getLine2())
+                .line3(responseAddress.getLine3())
+                .town(responseAddress.getTown())
+                .county(responseAddress.getCounty())
+                .postcode(responseAddress.getPostcode())
+                .build();
     }
 
     /**
@@ -66,14 +66,14 @@ public class UserController implements UserApi {
         if (requestAddress == null) {
             return null;
         }
-        Address address = new Address();
-        address.setLine1(requestAddress.getLine1());
-        address.setLine2(requestAddress.getLine2());
-        address.setLine3(requestAddress.getLine3());
-        address.setTown(requestAddress.getTown());
-        address.setCounty(requestAddress.getCounty());
-        address.setPostcode(requestAddress.getPostcode());
-        return address;
+        return Address.builder()
+                .line1(requestAddress.getLine1())
+                .line2(requestAddress.getLine2())
+                .line3(requestAddress.getLine3())
+                .town(requestAddress.getTown())
+                .county(requestAddress.getCounty())
+                .postcode(requestAddress.getPostcode())
+                .build();
     }
 
     /**
@@ -83,14 +83,14 @@ public class UserController implements UserApi {
         if (requestAddress == null) {
             return null;
         }
-        Address address = new Address();
-        address.setLine1(requestAddress.getLine1());
-        address.setLine2(requestAddress.getLine2());
-        address.setLine3(requestAddress.getLine3());
-        address.setTown(requestAddress.getTown());
-        address.setCounty(requestAddress.getCounty());
-        address.setPostcode(requestAddress.getPostcode());
-        return address;
+        return Address.builder()
+                .line1(requestAddress.getLine1())
+                .line2(requestAddress.getLine2())
+                .line3(requestAddress.getLine3())
+                .town(requestAddress.getTown())
+                .county(requestAddress.getCounty())
+                .postcode(requestAddress.getPostcode())
+                .build();
     }
 
     /**
@@ -128,14 +128,15 @@ public class UserController implements UserApi {
             OffsetDateTime now = OffsetDateTime.now();
             
             // Create BankUser from CreateUserRequest after validation
-            BankUser user = new BankUser();
-            user.setId(userId);
-            user.setName(createUserRequest.getName());
-            user.setPhoneNumber(createUserRequest.getPhoneNumber());
-            user.setEmail(createUserRequest.getEmail());
-            user.setAddress(toAddress(createUserRequest.getAddress()));
-            user.setCreatedTimestamp(now);
-            user.setUpdatedTimestamp(now);
+            BankUser user = BankUser.builder()
+                    .id(userId)
+                    .name(createUserRequest.getName())
+                    .phoneNumber(createUserRequest.getPhoneNumber())
+                    .email(createUserRequest.getEmail())
+                    .address(toAddress(createUserRequest.getAddress()))
+                    .createdTimestamp(now)
+                    .updatedTimestamp(now)
+                    .build();
             
             // Hash and store the password
             if (createUserRequest.getPassword() != null && !createUserRequest.getPassword().isEmpty()) {
@@ -178,30 +179,32 @@ public class UserController implements UserApi {
                 ));
             }
             
-            // Update fields if provided
+            // Update fields if provided - create new immutable instance
+            BankUser.BankUserBuilder builder = existingUser.toBuilder();
             if (updateRequest.getName() != null) {
-                existingUser.setName(updateRequest.getName());
+                builder.name(updateRequest.getName());
             }
             if (updateRequest.getPhoneNumber() != null) {
-                existingUser.setPhoneNumber(updateRequest.getPhoneNumber());
+                builder.phoneNumber(updateRequest.getPhoneNumber());
             }
             if (updateRequest.getEmail() != null) {
-                existingUser.setEmail(updateRequest.getEmail());
+                builder.email(updateRequest.getEmail());
             }
             
             // Replace entire address if provided
             if (updateRequest.getAddress() != null) {
-                existingUser.setAddress(toAddress(updateRequest.getAddress()));
+                builder.address(toAddress(updateRequest.getAddress()));
             }
             
             // Update timestamp
-            existingUser.setUpdatedTimestamp(OffsetDateTime.now());
+            builder.updatedTimestamp(OffsetDateTime.now());
             
-            // Save updated user
-            userStorageService.save(existingUser);
+            // Create new immutable instance and save
+            BankUser updatedUser = builder.build();
+            userStorageService.save(updatedUser);
             
             // Convert to response model
-            return Mono.just(toUserResponse(existingUser));
+            return Mono.just(toUserResponse(updatedUser));
         });
     }
 

@@ -77,16 +77,17 @@ public class AccountController implements AccountApi {
             OffsetDateTime now = OffsetDateTime.now();
 
             // Create BankAccount from CreateBankAccountRequest after validation
-            BankAccount account = new BankAccount();
-            account.setAccountNumber(accountNumber);
-            account.setSortCode("10-10-10");
-            account.setName(createRequest.getName());
-            account.setAccountType(createRequest.getAccountType().getValue());
-            account.setBalance(0.00);
-            account.setCurrency("GBP");
-            account.setUserId(userId);
-            account.setCreatedTimestamp(now);
-            account.setUpdatedTimestamp(now);
+            BankAccount account = BankAccount.builder()
+                    .accountNumber(accountNumber)
+                    .sortCode("10-10-10")
+                    .name(createRequest.getName())
+                    .accountType(createRequest.getAccountType().getValue())
+                    .balance(0.00)
+                    .currency("GBP")
+                    .userId(userId)
+                    .createdTimestamp(now)
+                    .updatedTimestamp(now)
+                    .build();
 
             // Save account
             accountStorageService.save(account);
@@ -166,22 +167,24 @@ public class AccountController implements AccountApi {
                 ));
             }
 
-            // Update fields if provided
+            // Update fields if provided - create new immutable instance
+            BankAccount.BankAccountBuilder builder = existingAccount.toBuilder();
             if (updateRequest.getName() != null) {
-                existingAccount.setName(updateRequest.getName());
+                builder.name(updateRequest.getName());
             }
             if (updateRequest.getAccountType() != null) {
-                existingAccount.setAccountType(updateRequest.getAccountType().getValue());
+                builder.accountType(updateRequest.getAccountType().getValue());
             }
 
             // Update timestamp
-            existingAccount.setUpdatedTimestamp(OffsetDateTime.now());
+            builder.updatedTimestamp(OffsetDateTime.now());
 
-            // Save updated account
-            accountStorageService.save(existingAccount);
+            // Create new immutable instance and save
+            BankAccount updatedAccount = builder.build();
+            accountStorageService.save(updatedAccount);
 
             // Convert to response model
-            return Mono.just(existingAccount.toBankAccountResponse());
+            return Mono.just(updatedAccount.toBankAccountResponse());
         });
     }
 
