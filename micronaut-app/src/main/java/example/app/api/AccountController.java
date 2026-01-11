@@ -3,10 +3,10 @@ package example.app.api;
 import example.app.model.*;
 import example.app.service.AccountStorageService;
 import example.app.service.types.BankAccount;
+import example.app.util.SecurityUtils;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.exceptions.HttpStatusException;
-import io.micronaut.security.utils.SecurityService;
 import reactor.core.publisher.Mono;
 import jakarta.inject.Inject;
 import java.time.OffsetDateTime;
@@ -26,24 +26,9 @@ public class AccountController implements AccountApi {
     private AccountStorageService accountStorageService;
 
     @Inject
-    private SecurityService securityService;
+    private SecurityUtils securityUtils;
 
     private static final Random random = new Random();
-
-    private String getCurrentUserId() {
-        return securityService.getAuthentication()
-            .map(auth -> {
-                Object userId = auth.getAttributes().get("userId");
-                if (userId == null) {
-                    userId = auth.getAttributes().get("sub");
-                }
-                return userId != null ? userId.toString() : null;
-            })
-            .orElseThrow(() -> new HttpStatusException(
-                HttpStatus.UNAUTHORIZED,
-                "User not authenticated"
-            ));
-    }
 
     // FIXME: proper id generation (atomic id?)
     private String generateAccountNumber() {
@@ -53,27 +38,12 @@ public class AccountController implements AccountApi {
         return "01" + String.format("%06d", randomDigits);
     }
 
-    /**
-     * Convert BankAccount domain model to BankAccountResponse API model.
-     */
-    private BankAccountResponse toBankAccountResponse(BankAccount account) {
-        BankAccountResponse response = new BankAccountResponse();
-        response.setAccountNumber(account.getAccountNumber());
-        response.setSortCode(BankAccountResponseSortCode.fromValue(account.getSortCode()));
-        response.setName(account.getName());
-        response.setAccountType(BankAccountResponseAccountType.fromValue(account.getAccountType()));
-        response.setBalance(account.getBalance());
-        response.setCurrency(BankAccountResponseCurrency.fromValue(account.getCurrency()));
-        response.setCreatedTimestamp(account.getCreatedTimestamp());
-        response.setUpdatedTimestamp(account.getUpdatedTimestamp());
-        return response;
-    }
 
     @Override
     public Mono<BankAccountResponse> createAccount(Mono<CreateBankAccountRequest> body) {
         return body.flatMap(createRequest -> {
             // Get current user ID from JWT token
-            String userId = getCurrentUserId();
+            String userId = securityUtils.getCurrentUserId();
 
             // Validate request
             if (createRequest.getName() == null || createRequest.getName().isEmpty()) {
@@ -122,21 +92,21 @@ public class AccountController implements AccountApi {
             accountStorageService.save(account);
 
             // Convert to response model
-            return Mono.just(toBankAccountResponse(account));
+            return Mono.just(account.toBankAccountResponse());
         });
     }
 
     @Override
     public Mono<ListBankAccountsResponse> listAccounts() {
         // Get current user ID from JWT token
-        String userId = getCurrentUserId();
+        String userId = securityUtils.getCurrentUserId();
 
         // Fetch all accounts for the user
         List<BankAccount> userAccounts = accountStorageService.findByUserId(userId);
 
         // Convert to response models and create response
         BankAccountResponse[] accountResponses = userAccounts.stream()
-            .map(this::toBankAccountResponse)
+            .map(BankAccount::toBankAccountResponse)
             .toArray(BankAccountResponse[]::new);
         
         ListBankAccountsResponse response = new ListBankAccountsResponse();
@@ -148,7 +118,7 @@ public class AccountController implements AccountApi {
     @Override
     public Mono<BankAccountResponse> fetchAccountByAccountNumber(String accountNumber) {
         // Get current user ID from JWT token
-        String userId = getCurrentUserId();
+        String userId = securityUtils.getCurrentUserId();
 
         // Fetch account
         BankAccount account = accountStorageService.findByAccountNumber(accountNumber);
@@ -160,11 +130,7 @@ public class AccountController implements AccountApi {
         }
 
         // Verify account belongs to the user
-        List<BankAccount> userAccounts = accountStorageService.findByUserId(userId);
-        boolean belongsToUser = userAccounts.stream()
-            .anyMatch(acc -> acc.getAccountNumber().equals(accountNumber));
-        
-        if (!belongsToUser) {
+        if (!userId.equals(account.getUserId())) {
             return Mono.error(new HttpStatusException(
                 HttpStatus.FORBIDDEN,
                 "The user is not allowed to access the bank account details"
@@ -172,7 +138,7 @@ public class AccountController implements AccountApi {
         }
 
         // Convert to response model
-        return Mono.just(toBankAccountResponse(account));
+        return Mono.just(account.toBankAccountResponse());
     }
 
     @Override
@@ -181,7 +147,7 @@ public class AccountController implements AccountApi {
             Mono<UpdateBankAccountRequest> body) {
         return body.flatMap(updateRequest -> {
             // Get current user ID from JWT token
-            String userId = getCurrentUserId();
+            String userId = securityUtils.getCurrentUserId();
 
             // Fetch existing account
             BankAccount existingAccount = accountStorageService.findByAccountNumber(accountNumber);
@@ -193,11 +159,7 @@ public class AccountController implements AccountApi {
             }
 
             // Verify account belongs to the user
-            List<BankAccount> userAccounts = accountStorageService.findByUserId(userId);
-            boolean belongsToUser = userAccounts.stream()
-                .anyMatch(acc -> acc.getAccountNumber().equals(accountNumber));
-            
-            if (!belongsToUser) {
+            if (!userId.equals(existingAccount.getUserId())) {
                 return Mono.error(new HttpStatusException(
                     HttpStatus.FORBIDDEN,
                     "The user is not allowed to update the bank account details"
@@ -219,14 +181,14 @@ public class AccountController implements AccountApi {
             accountStorageService.save(existingAccount);
 
             // Convert to response model
-            return Mono.just(toBankAccountResponse(existingAccount));
+            return Mono.just(existingAccount.toBankAccountResponse());
         });
     }
 
     @Override
     public Mono<Void> deleteAccountByAccountNumber(String accountNumber) {
         // Get current user ID from JWT token
-        String userId = getCurrentUserId();
+        String userId = securityUtils.getCurrentUserId();
 
         // Fetch account
         BankAccount account = accountStorageService.findByAccountNumber(accountNumber);
@@ -238,11 +200,7 @@ public class AccountController implements AccountApi {
         }
 
         // Verify account belongs to the user
-        List<BankAccount> userAccounts = accountStorageService.findByUserId(userId);
-        boolean belongsToUser = userAccounts.stream()
-            .anyMatch(acc -> acc.getAccountNumber().equals(accountNumber));
-        
-        if (!belongsToUser) {
+        if (!userId.equals(account.getUserId())) {
             return Mono.error(new HttpStatusException(
                 HttpStatus.FORBIDDEN,
                 "The user is not allowed to delete the bank account details"

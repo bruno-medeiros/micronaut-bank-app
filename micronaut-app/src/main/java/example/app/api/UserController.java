@@ -41,22 +41,6 @@ public class UserController implements UserApi {
     @Inject
     private AccountStorageService accountStorageService;
 
-    /**
-     * Convert Address domain model to UserResponseAddress API model.
-     */
-    private UserResponseAddress toUserResponseAddress(Address address) {
-        if (address == null) {
-            return null;
-        }
-        UserResponseAddress responseAddress = new UserResponseAddress();
-        responseAddress.setLine1(address.getLine1());
-        responseAddress.setLine2(address.getLine2());
-        responseAddress.setLine3(address.getLine3());
-        responseAddress.setTown(address.getTown());
-        responseAddress.setCounty(address.getCounty());
-        responseAddress.setPostcode(address.getPostcode());
-        return responseAddress;
-    }
 
     /**
      * Convert UserResponseAddress API model to Address domain model.
@@ -118,7 +102,7 @@ public class UserController implements UserApi {
         response.setName(user.getName());
         response.setPhoneNumber(user.getPhoneNumber());
         response.setEmail(user.getEmail());
-        response.setAddress(toUserResponseAddress(user.getAddress()));
+        response.setAddress(user.getAddress() != null ? user.getAddress().toUserResponseAddress() : null);
         response.setCreatedTimestamp(user.getCreatedTimestamp());
         response.setUpdatedTimestamp(user.getUpdatedTimestamp());
         return response;
